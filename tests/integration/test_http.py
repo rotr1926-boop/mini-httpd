@@ -530,6 +530,11 @@ class HttpServerTests(unittest.TestCase, ResponseChecks):
         self.assertEqual(r.body, b"sub index\n")
         r = fetch(p, "/")
         self.assertEqual(r.body, self.index_body)
+        self.assertEqual(r.header("content-type"), "text/html")
+        r = fetch(p, "/sub/")
+        self.assertEqual(r.header("content-type"), "text/html")
+        r = fetch(p, "/", method="HEAD")
+        self.assertEqual(r.header("content-type"), "text/html")
 
         self.assertEqual(fetch(p, "/noindex").status, 301)
         self.assertEqual(fetch(p, "/noindex/").status, 403)

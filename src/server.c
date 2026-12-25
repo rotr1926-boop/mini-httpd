@@ -593,7 +593,8 @@ static void log_method_target(conn *c, const http_request *req)
 }
 
 static void build_file_response(worker *w, conn *c, const http_request *req,
-                                const char *norm, int fd, const struct stat *st)
+                                const char *norm, const char *mime_path, int fd,
+                                const struct stat *st)
 {
     server *srv = w->srv;
     uint64_t total = (uint64_t)st->st_size;
@@ -687,7 +688,7 @@ static void build_file_response(worker *w, conn *c, const http_request *req,
     }
     size_t body_len = (size_t)body64;
     int status = partial ? 206 : 200;
-    const char *ctype = mime_type_for_path(norm);
+    const char *ctype = mime_type_for_path(mime_path);
     int keep = c->req_keepalive && !c->skip_body &&
                !atomic_load(&srv->stop);
     c->keep_alive = keep;
@@ -836,6 +837,7 @@ static void handle_request(worker *w, conn *c, const http_request *req)
 
     int fd = -1;
     int is_dir = 0;
+    const char *mime_path = norm;
     struct stat st;
     memset(&st, 0, sizeof(st));
     open_result or = open_under_root(srv->docroot_fd, norm, &fd, &is_dir, &st);
@@ -884,6 +886,9 @@ static void handle_request(worker *w, conn *c, const http_request *req)
             return;
         }
         fd = ifd;
+        /* Directory requests are served the index file; use its name so the
+         * Content-Type is derived from the index (e.g. index.html -> text/html). */
+        mime_path = srv->index_name;
     } else if (trailing) {
         /* A regular file addressed with a trailing slash does not exist. */
         close(fd);
@@ -891,7 +896,7 @@ static void handle_request(worker *w, conn *c, const http_request *req)
         return;
     }
 
-    build_file_response(w, c, req, norm, fd, &st);
+    build_file_response(w, c, req, norm, mime_path, fd, &st);
 }
 
 /* ------------------------------------------------------------------------- */
