@@ -1,0 +1,6 @@
+build/
+build-san/
+mini-httpd
+mini-httpd-san
+__pycache__/
+*.pyc
